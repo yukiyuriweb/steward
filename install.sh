@@ -29,7 +29,12 @@ if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find swift >/dev/null 2>&1; th
 fi
 
 # Package.swift uses swift-tools-version 6.2.
-swift_version=$(xcrun swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1 \2/p' | head -1)
+# Show swift's own error if it can't run (for example, the Xcode license isn't accepted).
+if ! swift_out=$(xcrun swift --version 2>&1); then
+  echo "$swift_out" >&2
+  exit 1
+fi
+swift_version=$(sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1 \2/p' <<<"$swift_out" | head -1)
 read -r swift_major swift_minor <<<"${swift_version:-0 0}"
 if (( swift_major < 6 || (swift_major == 6 && swift_minor < 2) )); then
   echo "Steward needs Swift 6.2 or later (found ${swift_major}.${swift_minor}). Update the Xcode Command Line Tools in Software Update." >&2
