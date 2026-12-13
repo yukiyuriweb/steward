@@ -172,18 +172,44 @@ final class LaunchdStore {
         }
     }
 
-    /// Unloads the job and moves its property list to the Trash.
+    /// Unloads the job and moves its property list to the Trash. Jobs outside your home folder
+    /// need an administrator password; their helper tool goes to the Trash with them.
     func delete(_ job: Job) async {
-        if state(of: job).isLoaded {
+        guard job.source.canDelete else { return }
+        let title = String(localized: "Couldn't move \(job.label) to the Trash")
+        if job.source.domain != "system", state(of: job).isLoaded {
             _ = await Task.detached { Launchctl.run(["bootout", job.serviceTarget]) }.value
         }
-        do {
-            try FileManager.default.trashItem(at: job.url, resultingItemURL: nil)
-        } catch {
-            self.error = ActionError(title: String(localized: "Couldn't move \(job.label) to the Trash"), message: error.localizedDescription)
+        if job.source.deletionNeedsAdmin {
+            let trash = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash", directoryHint: .isDirectory)
+            let command = TrashCommand.make(job: job, files: [job.url.path] + [job.helperTool].compactMap { $0 },
+                                            trash: trash, owner: "\(getuid()):\(getgid())",
+                                            fileExists: { FileManager.default.fileExists(atPath: $0) })
+            switch AdminShell.run(command) {
+            case .succeeded, .cancelled: break
+            case .failed(let message): error = ActionError(title: title, message: message)
+            }
+        } else {
+            do {
+                try FileManager.default.trashItem(at: job.url, resultingItemURL: nil)
+            } catch {
+                self.error = ActionError(title: title, message: error.localizedDescription)
+            }
         }
         drafts[job.id] = nil
         await reload()
+    }
+
+    /// Jobs that look left behind by apps that were removed.
+    var leftovers: [Job] {
+        JobSource.allCases.flatMap { jobs[$0] ?? [] }.filter(\.isLeftover)
+    }
+
+    func jobs(for item: SidebarItem) -> [Job] {
+        switch item {
+        case .jobs(let source): jobs[source] ?? []
+        case .leftovers: leftovers
+        }
     }
 
     func revealInFinder(_ job: Job) {

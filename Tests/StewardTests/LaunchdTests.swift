@@ -114,3 +114,59 @@ struct JobTests {
         #expect(brokenJob.label == "broken")
     }
 }
+
+struct LeftoverTests {
+    func job(_ plist: [String: Any], source: JobSource = .daemons) throws -> Job {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        return Job(url: url, source: source)
+    }
+
+    @Test func missingProgramIsLeftover() throws {
+        let gone = try job(["Label": "a", "Program": "/Library/PrivilegedHelperTools/no.such.helper"])
+        #expect(gone.isLeftover)
+        #expect(gone.helperTool == nil)
+        let present = try job(["Label": "b", "ProgramArguments": ["/bin/sh", "-c", "true"]])
+        #expect(!present.isLeftover)
+    }
+
+    @Test func missingAppIsLeftover() throws {
+        let orphan = try job(["Label": "a", "Program": "/bin/sh", "AssociatedBundleIdentifiers": ["invalid.example.no-such-app"]])
+        #expect(orphan.isLeftover)
+        let installed = try job(["Label": "b", "Program": "/bin/sh", "AssociatedBundleIdentifiers": ["com.apple.finder"]])
+        #expect(!installed.isLeftover)
+    }
+
+    @Test func appleJobsAreNeverLeftovers() throws {
+        let apple = try job(["Label": "a", "Program": "/no/such/program"], source: .appleDaemons)
+        #expect(!apple.isLeftover)
+        #expect(!apple.source.canDelete)
+    }
+}
+
+struct TrashCommandTests {
+    @Test func unloadsDaemonAndMovesFilesWithoutClobbering() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: "dev.example.helper.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "dev.example.helper"], format: .xml, options: 0).write(to: url)
+        let job = Job(url: url, source: .daemons)
+        let trash = URL(filePath: "/Users/me/.Trash")
+        let command = TrashCommand.make(job: job, files: [url.path, "/Library/PrivilegedHelperTools/dev.example.helper"],
+                                        trash: trash, owner: "501:20",
+                                        fileExists: { $0 == "/Users/me/.Trash/dev.example.helper.plist" })
+        #expect(command == """
+        (/bin/launchctl bootout system/dev.example.helper || true) && \
+        /bin/mv -f \(url.path) '/Users/me/.Trash/dev.example.helper 2.plist' && \
+        /usr/sbin/chown -h 501:20 '/Users/me/.Trash/dev.example.helper 2.plist' && \
+        /bin/mv -f /Library/PrivilegedHelperTools/dev.example.helper /Users/me/.Trash/dev.example.helper && \
+        /usr/sbin/chown -h 501:20 /Users/me/.Trash/dev.example.helper
+        """)
+    }
+
+    @Test func escapesForAppleScript() {
+        #expect(AdminShell.appleScriptEscaped(#"mv 'a "b"\c'"#) == #"mv 'a \"b\"\\c'"#)
+    }
+}

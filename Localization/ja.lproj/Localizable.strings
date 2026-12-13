@@ -49,7 +49,6 @@
 "Status" = "状態";
 "Runs Since Loaded" = "読み込み後の実行回数";
 "Last Exit" = "前回の終了";
-"Changing this job needs administrator rights, so Steward only shows it." = "このジョブの変更には管理者権限が要るため、表示だけしています。";
 "Schedule" = "スケジュール";
 "Starts only when asked to, by launchctl or another program." = "launchctl や他のプログラムから頼まれたときだけ起動します。";
 "Next Run" = "次回の実行";
@@ -100,3 +99,16 @@
 "The text isn't a valid property list: %@" = "プロパティリストとして正しくありません: %@";
 "The property list needs a Label string." = "プロパティリストに Label の文字列が必要です。";
 "launchctl gives this error when the job is already loaded, is disabled, or has a property list launchd can't use." = "launchctl は、ジョブがすでに読み込まれているとき、無効にされているとき、launchd が使えないプロパティリストのときにこのエラーを返します。";
+
+/* Leftovers */
+"Cleanup" = "お掃除";
+"Leftovers" = "残骸";
+"No Leftovers" = "残骸はありません";
+"No job points to a missing program or to an app that isn't installed." = "見つからないプログラムや、入っていないアプリを指すジョブはありません。";
+"Its app isn't installed (%@)." = "関連するアプリが入っていません（%@）。";
+"Its program doesn't exist: %@" = "プログラムがありません: %@";
+"This job looks left behind by an app that was removed." = "削除されたアプリが残していったジョブのようです。";
+"This job is part of macOS, so Steward only shows it." = "macOS のジョブなので、表示だけしています。";
+"Starting, stopping and editing this job need administrator rights, so Steward only lets you move it to the Trash." = "このジョブの起動・停止・編集には管理者権限が要るため、Steward ではゴミ箱に入れることだけができます。";
+"The job is unloaded first, and its file is moved to the Trash:" = "ジョブを取り外してから、次のファイルをゴミ箱に入れます:";
+"This needs an administrator password. Finder's Put Back won't work for these files; move them back yourself if you need them." = "管理者のパスワードが必要です。これらのファイルは Finder の「戻す」では戻せないので、必要なら手で元の場所に移してください。";

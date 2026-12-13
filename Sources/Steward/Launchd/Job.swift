@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Where a launchd job's property list lives, which decides the launchd domain it runs in
 /// and what Steward lets you do with it.
@@ -50,6 +50,13 @@ enum JobSource: String, CaseIterable, Identifiable, Hashable, Sendable {
     /// Only your own agents can be edited, created and deleted; the rest need root to change.
     var isEditable: Bool { self == .userAgents }
 
+    /// Apple's folders are on the sealed system volume, which even root can't change.
+    var isApple: Bool { self == .appleAgents || self == .appleDaemons }
+
+    /// Whether the job can be moved to the Trash, and whether that needs administrator rights.
+    var canDelete: Bool { !isApple }
+    var deletionNeedsAdmin: Bool { self == .agents || self == .daemons }
+
     /// Agents in your GUI domain can be started, stopped, enabled and disabled without root.
     /// Apple's own agents are left alone.
     var isControllable: Bool { self == .userAgents || self == .agents }
@@ -70,6 +77,28 @@ struct Job: Identifiable, Hashable, Sendable {
     let workingDirectory: String?
     /// The `Disabled` key of the property list.
     let disabledInFile: Bool
+    /// The program's absolute path, if the property list gives one.
+    let programPath: String?
+    let programExists: Bool
+    /// `AssociatedBundleIdentifiers`: the apps the job belongs to.
+    let associatedBundleIDs: [String]
+    /// True when none of the associated apps is installed.
+    let associatedAppsMissing: Bool
+
+    /// Why the job looks left behind by an app that was removed, or nil. Only for jobs outside
+    /// Apple's folders.
+    var leftoverReason: String? {
+        guard isValid, !source.isApple else { return nil }
+        if associatedAppsMissing {
+            return String(localized: "Its app isn't installed (\(associatedBundleIDs.joined(separator: ", "))).")
+        }
+        if let programPath, !programExists {
+            return String(localized: "Its program doesn't exist: \(programPath)")
+        }
+        return nil
+    }
+
+    var isLeftover: Bool { leftoverReason != nil }
 
     var serviceTarget: String { "\(source.domain)/\(label)" }
 
@@ -114,6 +143,10 @@ extension Job {
             standardErrorPath = nil
             workingDirectory = nil
             disabledInFile = false
+            programPath = nil
+            programExists = true
+            associatedBundleIDs = []
+            associatedAppsMissing = false
             return
         }
         label = plist["Label"] as? String ?? fileLabel
@@ -130,6 +163,21 @@ extension Job {
         standardErrorPath = plist["StandardErrorPath"] as? String
         workingDirectory = plist["WorkingDirectory"] as? String
         disabledInFile = plist["Disabled"] as? Bool ?? false
+        let program = (plist["Program"] as? String) ?? arguments.first
+        programPath = program.flatMap { $0.hasPrefix("/") ? $0 : nil }
+        programExists = programPath.map { FileManager.default.fileExists(atPath: $0) } ?? true
+        associatedBundleIDs = plist["AssociatedBundleIdentifiers"] as? [String]
+            ?? (plist["AssociatedBundleIdentifiers"] as? String).map { [$0] } ?? []
+        associatedAppsMissing = !associatedBundleIDs.isEmpty && associatedBundleIDs.allSatisfy {
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) == nil
+        }
+    }
+
+    /// The helper tool an app installed for this job, if it's still on disk: a program in
+    /// /Library/PrivilegedHelperTools. It goes to the Trash with the job.
+    var helperTool: String? {
+        guard let programPath, programExists, programPath.hasPrefix("/Library/PrivilegedHelperTools/") else { return nil }
+        return programPath
     }
 }
 

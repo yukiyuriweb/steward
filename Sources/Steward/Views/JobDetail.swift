@@ -66,6 +66,18 @@ struct JobOverview: View {
 
     var body: some View {
         Form {
+            if let reason = job.leftoverReason {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("This job looks left behind by an app that was removed.")
+                            Text(reason).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
+            }
             Section {
                 LabeledContent("Status", value: StateText.string(for: state))
                 if let runs = details?["runs"] {
@@ -75,7 +87,9 @@ struct JobOverview: View {
                     LabeledContent("Last Exit", value: exit)
                 }
                 if !job.source.isControllable {
-                    Text("Changing this job needs administrator rights, so Steward only shows it.")
+                    Text(job.source.isApple
+                         ? "This job is part of macOS, so Steward only shows it."
+                         : "Starting, stopping and editing this job need administrator rights, so Steward only lets you move it to the Trash.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

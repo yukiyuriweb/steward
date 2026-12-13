@@ -3,6 +3,22 @@ import SwiftUI
 /// The sections of the sidebar. Each area of the Mac that Steward looks after gets its own cases.
 enum SidebarItem: Hashable {
     case jobs(JobSource)
+    /// Jobs left behind by apps that were removed.
+    case leftovers
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .jobs(let source): source.title
+        case .leftovers: "Leftovers"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .jobs(let source): source.systemImage
+        case .leftovers: "shippingbox"
+        }
+    }
 }
 
 enum DetailTab: Hashable {
@@ -24,13 +40,15 @@ struct ContentView: View {
                 Section("Apple") {
                     ForEach([JobSource.appleAgents, .appleDaemons]) { sourceRow($0) }
                 }
+                Section("Cleanup") {
+                    sidebarRow(.leftovers)
+                }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } content: {
-            switch sidebar {
-            case .jobs(let source):
-                JobList(source: source, selection: $selection, detailTab: $detailTab)
-            case nil:
+            if let sidebar {
+                JobList(item: sidebar, selection: $selection, detailTab: $detailTab)
+            } else {
                 ContentUnavailableView("Nothing Selected", systemImage: "sidebar.left")
             }
         } detail: {
@@ -42,7 +60,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: sidebar) {
-            if case .jobs(let source) = sidebar, store.job(id: selection)?.source != source { selection = nil }
+            if let sidebar, !store.jobs(for: sidebar).contains(where: { $0.id == selection }) { selection = nil }
         }
         .task {
             await store.reload()
@@ -63,8 +81,8 @@ struct ContentView: View {
             Button("Move to Trash", role: .destructive) {
                 Task { await store.delete(job) }
             }
-        } message: { _ in
-            Text("The job is unloaded first. You can put the file back from the Trash.")
+        } message: { job in
+            Text(deletionMessage(for: job))
         }
         .alert(store.error?.title ?? "", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } }),
                presenting: store.error) { _ in
@@ -75,8 +93,24 @@ struct ContentView: View {
     }
 
     private func sourceRow(_ source: JobSource) -> some View {
-        Label { Text(source.title) } icon: { Image(systemName: source.systemImage) }
-            .badge(store.jobs[source]?.count ?? 0)
-            .tag(SidebarItem.jobs(source))
+        sidebarRow(.jobs(source))
+    }
+
+    private func sidebarRow(_ item: SidebarItem) -> some View {
+        Label { Text(item.title) } icon: { Image(systemName: item.systemImage) }
+            .badge(store.jobs(for: item).count)
+            .tag(item)
+    }
+
+    private func deletionMessage(for job: Job) -> String {
+        var lines = [String(localized: "The job is unloaded first, and its file is moved to the Trash:"), job.url.path]
+        if job.source.deletionNeedsAdmin, let helper = job.helperTool {
+            lines.append(helper)
+        }
+        if job.source.deletionNeedsAdmin {
+            lines.append("")
+            lines.append(String(localized: "This needs an administrator password. Finder's Put Back won't work for these files; move them back yourself if you need them."))
+        }
+        return lines.joined(separator: "\n")
     }
 }

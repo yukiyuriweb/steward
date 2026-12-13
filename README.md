@@ -7,10 +7,10 @@ A lightweight, native macOS app for looking after your Mac — no Electron. It s
 - Run Now, Stop, Restart, Enable (load, now and at login) and Disable (unload, and keep it from loading at login) for agents in your session
 - Edits your own agents' property lists as text, with XML highlighting; checks that the text is a valid property list before saving, and reloads a loaded job so the change takes effect. Binary property lists are shown and saved as XML
 - Follows the job's `StandardOutPath` and `StandardErrorPath` logs as they grow
-- Moves agents you no longer want to the Trash
+- Finds jobs left behind by apps you removed — their program is gone, or none of their apps is installed — and moves them to the Trash, together with their helper tool in `/Library/PrivilegedHelperTools`. Daemons and agents outside your home folder ask for an administrator password
 - Written in Swift with SwiftUI only — no Electron, no dependencies
 
-Daemons and agents outside your home folder need administrator rights to change, so Steward shows them read-only.
+Starting, stopping and editing daemons and agents outside your home folder need administrator rights, so Steward only lets you move them to the Trash. Apple's jobs in `/System/Library` are on the sealed system volume and are shown read-only.
 
 ## What launchctl commands it runs
 
@@ -21,6 +21,7 @@ Daemons and agents outside your home folder need administrator rights to change,
 | Stop | `launchctl kill SIGTERM gui/<uid>/<label>` |
 | Enable | `launchctl enable gui/<uid>/<label>`, then `launchctl bootstrap gui/<uid> <plist>` |
 | Disable | `launchctl bootout gui/<uid>/<label>`, then `launchctl disable gui/<uid>/<label>` |
+| Move to Trash (daemon) | as root: `launchctl bootout system/<label>`, then `mv` the files to `~/.Trash` and `chown` them to you |
 
 ## Build
 

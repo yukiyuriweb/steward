@@ -2,13 +2,13 @@ import SwiftUI
 
 struct JobList: View {
     @Environment(LaunchdStore.self) private var store
-    let source: JobSource
+    let item: SidebarItem
     @Binding var selection: Job.ID?
     @Binding var detailTab: DetailTab
     @State private var search = ""
 
     private var jobs: [Job] {
-        let all = store.jobs[source] ?? []
+        let all = store.jobs(for: item)
         guard !search.isEmpty else { return all }
         return all.filter { $0.label.localizedCaseInsensitiveContains(search) || $0.commandLine.localizedCaseInsensitiveContains(search) }
     }
@@ -31,20 +31,26 @@ struct JobList: View {
             return [NSItemProvider(object: job.label as NSString)]
         }
         .onDeleteCommand {
-            if let job = store.job(id: selection), job.source.isEditable { store.pendingDeletion = job }
+            if let job = store.job(id: selection), job.source.canDelete { store.pendingDeletion = job }
         }
         .searchable(text: $search)
         .overlay {
             if jobs.isEmpty {
                 if search.isEmpty {
-                    ContentUnavailableView("No Jobs", systemImage: source.systemImage,
-                                           description: Text(source.directory.path))
+                    switch item {
+                    case .jobs(let source):
+                        ContentUnavailableView("No Jobs", systemImage: source.systemImage,
+                                               description: Text(source.directory.path))
+                    case .leftovers:
+                        ContentUnavailableView("No Leftovers", systemImage: item.systemImage,
+                                               description: Text("No job points to a missing program or to an app that isn't installed."))
+                    }
                 } else {
                     ContentUnavailableView.search(text: search)
                 }
             }
         }
-        .navigationTitle(Text(source.title))
+        .navigationTitle(Text(item.title))
         .navigationSplitViewColumnWidth(min: 260, ideal: 320)
     }
 }
@@ -69,14 +75,19 @@ struct JobRow: View {
                             .help(next.formatted(date: .complete, time: .shortened))
                     }
                 }
-                Text(job.isValid ? job.commandSummary : String(localized: "Not a valid property list"))
+                Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(job.isLeftover ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var subtitle: String {
+        if !job.isValid { return String(localized: "Not a valid property list") }
+        return job.leftoverReason ?? job.commandSummary
     }
 }
 
@@ -165,7 +176,7 @@ struct JobActions: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(job.label, forType: .string)
         }
-        if job.source.isEditable {
+        if job.source.canDelete {
             Divider()
             Button("Move to Trash…", systemImage: "trash", role: .destructive) { store.pendingDeletion = job }
         }
