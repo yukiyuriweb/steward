@@ -35,7 +35,6 @@ final class LaunchdStore {
     var drafts: [Job.ID: String] = [:]
     var error: ActionError?
     var pendingDeletion: Job?
-    var isCreatingAgent = false
 
     func job(id: Job.ID?) -> Job? {
         guard let id else { return nil }
@@ -171,34 +170,6 @@ final class LaunchdStore {
         } else {
             await reload()
         }
-    }
-
-    /// Creates an agent in ~/Library/LaunchAgents that is not yet loaded, and returns its ID.
-    func createAgent(label: String) async -> Job.ID? {
-        let url = JobSource.userAgents.directory.appending(path: "\(label).plist")
-        let title = String(localized: "Couldn't create \(label)")
-        guard !FileManager.default.fileExists(atPath: url.path) else {
-            error = ActionError(title: title, message: String(localized: "\(url.lastPathComponent) already exists."))
-            return nil
-        }
-        let log = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/\(label).log").path
-        let plist: [String: Any] = [
-            "Label": label,
-            "ProgramArguments": ["/bin/sh", "-c", "echo \"Hello from \(label)\""],
-            "StartCalendarInterval": ["Hour": 9, "Minute": 0],
-            "StandardOutPath": log,
-            "StandardErrorPath": log,
-        ]
-        do {
-            try FileManager.default.createDirectory(at: JobSource.userAgents.directory, withIntermediateDirectories: true)
-            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-            try data.write(to: url, options: .withoutOverwriting)
-        } catch {
-            self.error = ActionError(title: title, message: error.localizedDescription)
-            return nil
-        }
-        await reload()
-        return url.path
     }
 
     /// Unloads the job and moves its property list to the Trash.

@@ -16,7 +16,6 @@ struct ContentView: View {
     @State private var detailTab = DetailTab.overview
 
     var body: some View {
-        @Bindable var store = store
         NavigationSplitView {
             List(selection: $sidebar) {
                 Section("Launch Agents & Daemons") {
@@ -55,13 +54,6 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await store.reload() }
-        }
-        .sheet(isPresented: $store.isCreatingAgent) {
-            NewAgentSheet { id in
-                sidebar = .jobs(.userAgents)
-                selection = id
-                detailTab = .propertyList
-            }
         }
         .confirmationDialog(
             String(localized: "Move \(store.pendingDeletion?.label ?? "") to the Trash?"),

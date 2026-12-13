@@ -7,7 +7,7 @@ A lightweight, native macOS app for looking after your Mac — no Electron. It s
 - Run Now, Stop, Restart, Enable (load, now and at login) and Disable (unload, and keep it from loading at login) for agents in your session
 - Edits your own agents' property lists as text, with XML highlighting; checks that the text is a valid property list before saving, and reloads a loaded job so the change takes effect. Binary property lists are shown and saved as XML
 - Follows the job's `StandardOutPath` and `StandardErrorPath` logs as they grow
-- Creates new agents from a template, and moves agents you no longer want to the Trash
+- Moves agents you no longer want to the Trash
 - Written in Swift with SwiftUI only — no Electron, no dependencies
 
 Daemons and agents outside your home folder need administrator rights to change, so Steward shows them read-only.

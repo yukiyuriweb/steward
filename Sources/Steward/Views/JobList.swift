@@ -46,11 +46,6 @@ struct JobList: View {
         }
         .navigationTitle(Text(source.title))
         .navigationSplitViewColumnWidth(min: 260, ideal: 320)
-        .toolbar {
-            if source.isEditable {
-                Button("New Agent", systemImage: "plus") { store.isCreatingAgent = true }
-            }
-        }
     }
 }
 

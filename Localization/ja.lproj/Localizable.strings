@@ -10,8 +10,6 @@
 
 /* List */
 "No Jobs" = "ジョブはありません";
-"New Agent" = "新規エージェント";
-"New Agent…" = "新規エージェント…";
 "Reload" = "再読み込み";
 "Not a valid property list" = "有効なプロパティリストではありません";
 "Tomorrow" = "明日";
@@ -65,11 +63,6 @@
 "The job's property list doesn't set %@." = "このジョブのプロパティリストには %@ がありません。";
 "Nothing Logged Yet" = "まだ何も記録されていません";
 
-/* New agent */
-"Label" = "ラベル";
-"Cancel" = "キャンセル";
-"Create" = "作成";
-"Saved as ~/Library/LaunchAgents/%@.plist, with a sample program and schedule to edit. It isn't loaded until you enable it." = "~/Library/LaunchAgents/%@.plist として、書き換えて使うためのプログラムとスケジュールの例を入れて保存します。有効にするまで読み込まれません。";
 
 /* Schedule */
 "Every day at %@" = "毎日 %@";
@@ -102,9 +95,7 @@
 "Couldn't disable %@" = "%@ を無効にできませんでした";
 "Couldn't save %@" = "%@ を保存できませんでした";
 "Saved, but couldn't reload %@" = "保存しましたが、%@ を読み込み直せませんでした";
-"Couldn't create %@" = "%@ を作成できませんでした";
 "Couldn't move %@ to the Trash" = "%@ をゴミ箱に入れられませんでした";
-"%@ already exists." = "%@ はすでにあります。";
 "The top level of a launchd property list must be a dictionary." = "launchd のプロパティリストは、最上位が dict でなければなりません。";
 "The text isn't a valid property list: %@" = "プロパティリストとして正しくありません: %@";
 "The property list needs a Label string." = "プロパティリストに Label の文字列が必要です。";
