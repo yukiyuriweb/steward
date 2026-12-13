@@ -1,5 +1,7 @@
 #!/bin/sh
-# Builds Steward.app into ./build; with --install, also copies it to ~/Applications
+# Builds Steward.app into ./build.
+#   ./build.sh            build build/Steward.app
+#   ./build.sh --install  also copy it to ~/Applications and relaunch it
 set -e
 cd "$(dirname "$0")"
 swift build -c release
@@ -42,9 +44,16 @@ PLIST
 codesign --force --sign - "$APP"
 echo "Built $APP"
 
-if [ "$1" = "--install" ]; then
+if [ "${1:-}" = "--install" ]; then
+    DEST=~/Applications/Steward.app
+    # Quit a running copy so the new one opens in its place.
+    if pgrep -x Steward >/dev/null; then
+        osascript -e 'quit app id "local.steward"' >/dev/null 2>&1 || pkill -x Steward || true
+        while pgrep -x Steward >/dev/null; do sleep 0.2; done
+    fi
     mkdir -p ~/Applications
-    rm -rf ~/Applications/Steward.app
-    cp -R "$APP" ~/Applications/
-    echo "Installed ~/Applications/Steward.app"
+    rm -rf "$DEST"
+    ditto "$APP" "$DEST"
+    open "$DEST"
+    echo "Installed $DEST"
 fi
