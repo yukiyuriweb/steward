@@ -23,14 +23,29 @@ Starting, stopping and editing daemons and agents outside your home folder need 
 | Disable | `launchctl bootout gui/<uid>/<label>`, then `launchctl disable gui/<uid>/<label>` |
 | Move to Trash (daemon) | as root: `launchctl bootout system/<label>`, then `mv` the files to `~/.Trash` and `chown` them to you |
 
-## Build
-
-Requires macOS 26 and Swift 6.2.
+## Install (one line)
 
 ```sh
-./build.sh            # builds build/Steward.app
-./build.sh --install  # also copies it to ~/Applications
-swift test
+curl -fsSL https://raw.githubusercontent.com/yukiyuriweb/steward/main/install.sh | bash
+```
+
+This downloads the source, builds it on your Mac, installs it to `~/Applications/Steward.app` and launches it.
+Run the same line again to update.
+
+Requires macOS 26 or later on Apple Silicon and the Xcode Command Line Tools with Swift 6.2 or later (`xcode-select --install`).
+
+## Build manually
+
+```sh
+git clone https://github.com/yukiyuriweb/steward.git Steward && cd Steward && ./build.sh && open build/Steward.app
+```
+
+`./build.sh` produces `build/Steward.app`. `./build.sh --install` also copies it to `~/Applications` and relaunches it. `swift test` runs the tests.
+
+## Uninstall
+
+```sh
+osascript -e 'quit app id "local.steward"'; rm -rf ~/Applications/Steward.app
 ```
 
 ## License
