@@ -1,8 +1,7 @@
 import Foundation
 
 /// Runs shell commands as root through AppleScript's `with administrator privileges`, which
-/// shows the system's administrator password dialog. Runs in this process, so macOS keeps the
-/// authorization for a few minutes.
+/// shows the system's administrator password dialog every time.
 @MainActor
 enum AdminShell {
     enum Outcome: Equatable {
