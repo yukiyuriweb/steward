@@ -1,0 +1,116 @@
+import Foundation
+import Testing
+@testable import Steward
+
+struct LaunchctlParsingTests {
+    @Test func parsesServiceList() {
+        let text = """
+        gui/501 = {
+        \ttype = login
+        \tservices = {
+        \t\t    1007      - \tcom.example.running
+        \t\t       0      0 \tcom.example.idle
+        \t\t       0     78 \tcom.example.failed
+        \t\t   54259   (pe) \tcom.example.pending
+        \t}
+        \tunmanaged processes = {
+        \t\t     123      - \tnot.a.service
+        \t}
+        }
+        """
+        let services = Launchctl.parseServices(text)
+        #expect(services.count == 4)
+        #expect(services["com.example.running"] == ServiceStatus(pid: 1007, lastExit: nil))
+        #expect(services["com.example.idle"] == ServiceStatus(pid: nil, lastExit: "0"))
+        #expect(services["com.example.failed"]?.lastExit == "78")
+        #expect(services["com.example.pending"]?.pid == 54259)
+        #expect(services["not.a.service"] == nil)
+    }
+
+    @Test func parsesDisabledOverrides() {
+        let text = """
+        disabled services = {
+        \t"com.example.on" => enabled
+        \t"com.example.off" => disabled
+        \t"com.example.old" => true
+        }
+        """
+        let overrides = Launchctl.parseDisabled(text)
+        #expect(overrides == ["com.example.on": false, "com.example.off": true, "com.example.old": true])
+    }
+
+    @Test func parsesTopLevelDetails() {
+        let text = "gui/501/com.example = {\n\tstate = running\n\truns = 3\n\tlast exit code = 0\n\tenvironment = {\n\t\tPATH = /usr/bin\n\t}\n}"
+        let details = Launchctl.parseDetails(text)
+        #expect(details["runs"] == "3")
+        #expect(details["last exit code"] == "0")
+        #expect(details["PATH"] == nil)
+    }
+}
+
+struct ScheduleTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        return calendar
+    }()
+
+    func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        // December 2026: the 14th is a Monday.
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    @Test func dailyAtFixedTime() {
+        let interval = CalendarInterval(minute: 0, hour: 9)
+        #expect(interval.nextFire(after: date(14, 8, 30), calendar: calendar) == date(14, 9, 0))
+        #expect(interval.nextFire(after: date(14, 9, 0), calendar: calendar) == date(15, 9, 0))
+    }
+
+    @Test func weekdayZeroAndSevenAreSunday() {
+        // The 20th is a Sunday.
+        #expect(CalendarInterval(minute: 0, hour: 9, weekday: 0).nextFire(after: date(14, 12, 0), calendar: calendar) == date(20, 9, 0))
+        #expect(CalendarInterval(minute: 0, hour: 9, weekday: 7).nextFire(after: date(14, 12, 0), calendar: calendar) == date(20, 9, 0))
+        #expect(CalendarInterval(minute: 0, hour: 9, weekday: 1).nextFire(after: date(14, 12, 0), calendar: calendar) == date(21, 9, 0))
+    }
+
+    @Test func hourWithoutMinuteFiresEveryMinuteOfThatHour() {
+        let interval = CalendarInterval(hour: 9)
+        #expect(interval.nextFire(after: date(14, 9, 30), calendar: calendar) == date(14, 9, 31))
+        #expect(interval.nextFire(after: date(14, 9, 59), calendar: calendar) == date(15, 9, 0))
+        #expect(interval.nextFire(after: date(14, 7, 0), calendar: calendar) == date(14, 9, 0))
+    }
+
+    @Test func minuteOnlyFiresHourly() {
+        #expect(CalendarInterval(minute: 15).nextFire(after: date(14, 9, 30), calendar: calendar) == date(14, 10, 15))
+    }
+
+    @Test func readsSingleAndMultipleIntervals() {
+        let one = Schedule(plist: ["StartCalendarInterval": ["Hour": 3, "Minute": 30], "RunAtLoad": true])
+        #expect(one.calendar == [CalendarInterval(minute: 30, hour: 3)])
+        #expect(one.runAtLoad)
+        let many = Schedule(plist: ["StartCalendarInterval": [["Hour": 3], ["Weekday": 1]], "KeepAlive": ["SuccessfulExit": false]])
+        #expect(many.calendar.count == 2)
+        #expect(many.keepAlive)
+        #expect(Schedule(plist: [:]).isEmpty)
+    }
+}
+
+struct JobTests {
+    @Test func summarizesShellCommands() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let shell = directory.appending(path: "shell.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "a", "ProgramArguments": ["/bin/zsh", "-lc", "echo hi"]], format: .xml, options: 0).write(to: shell)
+        let job = Job(url: shell, source: .userAgents)
+        #expect(job.commandSummary == "echo hi")
+        #expect(job.commandLine == "/bin/zsh -lc 'echo hi'")
+
+        let broken = directory.appending(path: "broken.plist")
+        try Data("<plist><dict>".utf8).write(to: broken)
+        let brokenJob = Job(url: broken, source: .userAgents)
+        #expect(!brokenJob.isValid)
+        #expect(brokenJob.label == "broken")
+    }
+}

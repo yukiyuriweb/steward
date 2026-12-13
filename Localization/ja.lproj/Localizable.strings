@@ -1,0 +1,111 @@
+/* Sidebar */
+"Launch Agents & Daemons" = "エージェントとデーモン";
+"Apple" = "Apple";
+"My Agents" = "自分のエージェント";
+"Agents" = "エージェント";
+"Daemons" = "デーモン";
+"Apple Agents" = "Apple のエージェント";
+"Apple Daemons" = "Apple のデーモン";
+"Nothing Selected" = "何も選択されていません";
+
+/* List */
+"No Jobs" = "ジョブはありません";
+"New Agent" = "新規エージェント";
+"New Agent…" = "新規エージェント…";
+"Reload" = "再読み込み";
+"Not a valid property list" = "有効なプロパティリストではありません";
+"Tomorrow" = "明日";
+"Running (PID %lld)" = "実行中（PID %lld）";
+"Loaded, waiting" = "読み込み済み・待機中";
+"Loaded; last run exited with %@" = "読み込み済み・前回は終了コード %@ で終了";
+"Not loaded" = "読み込まれていません";
+"Disabled" = "無効";
+
+/* Actions */
+"Stop" = "停止";
+"Restart" = "再起動";
+"Run Now" = "今すぐ実行";
+"Enable" = "有効にする";
+"Disable" = "無効にする";
+"Show in Finder" = "Finder に表示";
+"Copy Label" = "ラベルをコピー";
+"Move to Trash…" = "ゴミ箱に入れる…";
+"Move to Trash" = "ゴミ箱に入れる";
+"More" = "その他";
+"Save" = "保存";
+"Revert Changes" = "変更を取り消す";
+"Save the property list and reload the job if it's loaded" = "プロパティリストを保存し、読み込み済みならジョブを読み込み直します";
+"Unload the job and keep it from loading at login" = "ジョブを停止して取り外し、ログイン時にも読み込まれないようにします";
+"Load the job and let it load at login" = "ジョブを読み込み、ログイン時にも読み込まれるようにします";
+"Move %@ to the Trash?" = "%@ をゴミ箱に入れますか？";
+"The job is unloaded first. You can put the file back from the Trash." = "先にジョブを取り外します。ファイルはゴミ箱から戻せます。";
+"OK" = "OK";
+
+/* Detail */
+"No Job Selected" = "ジョブが選択されていません";
+"Select a job to see its schedule, property list and logs." = "ジョブを選ぶと、スケジュール・プロパティリスト・ログを表示します。";
+"Overview" = "概要";
+"Property List" = "プロパティリスト";
+"Output" = "出力";
+"Errors" = "エラー";
+"Status" = "状態";
+"Runs Since Loaded" = "読み込み後の実行回数";
+"Last Exit" = "前回の終了";
+"Changing this job needs administrator rights, so Steward only shows it." = "このジョブの変更には管理者権限が要るため、表示だけしています。";
+"Schedule" = "スケジュール";
+"Starts only when asked to, by launchctl or another program." = "launchctl や他のプログラムから頼まれたときだけ起動します。";
+"Next Run" = "次回の実行";
+"Program" = "プログラム";
+"None" = "なし";
+"Working Directory" = "作業ディレクトリ";
+"File" = "ファイル";
+"Location" = "場所";
+"Domain" = "ドメイン";
+"No Log File" = "ログファイルがありません";
+"The job's property list doesn't set %@." = "このジョブのプロパティリストには %@ がありません。";
+"Nothing Logged Yet" = "まだ何も記録されていません";
+
+/* New agent */
+"Label" = "ラベル";
+"Cancel" = "キャンセル";
+"Create" = "作成";
+"Saved as ~/Library/LaunchAgents/%@.plist, with a sample program and schedule to edit. It isn't loaded until you enable it." = "~/Library/LaunchAgents/%@.plist として、書き換えて使うためのプログラムとスケジュールの例を入れて保存します。有効にするまで読み込まれません。";
+
+/* Schedule */
+"Every day at %@" = "毎日 %@";
+"Every hour at minute %lld" = "毎時 %lld 分";
+"Every minute during hour %lld" = "毎日 %lld 時台に毎分";
+"Every minute" = "毎分";
+"Every %@" = "%@ごと";
+"Weekly on %@" = "毎週%@";
+"Every year on %@" = "毎年 %@";
+"Every day in %@" = "毎年 %@ の毎日";
+"Day %lld of every month" = "毎月 %lld 日";
+"at %@" = "%@";
+"every hour at minute %lld" = "毎時 %lld 分";
+"every minute during hour %lld" = "%lld 時台に毎分";
+"every minute" = "毎分";
+/* A schedule: the days, then the time of day */
+"%@ %@" = "%1$@ %2$@";
+"When loaded (at login or boot)" = "読み込まれたとき（ログイン時・起動時）";
+"Kept running: restarted when it exits" = "常に起動（終了すると再起動）";
+"When %@ changes" = "%@ が変更されたとき";
+"When files arrive in %@" = "%@ にファイルが置かれたとき";
+"When a volume is mounted" = "ボリュームがマウントされたとき";
+
+/* Errors */
+"launchctl exited with status %lld." = "launchctl が終了コード %lld で終了しました。";
+"Couldn't start %@" = "%@ を起動できませんでした";
+"Couldn't restart %@" = "%@ を再起動できませんでした";
+"Couldn't stop %@" = "%@ を停止できませんでした";
+"Couldn't enable %@" = "%@ を有効にできませんでした";
+"Couldn't disable %@" = "%@ を無効にできませんでした";
+"Couldn't save %@" = "%@ を保存できませんでした";
+"Saved, but couldn't reload %@" = "保存しましたが、%@ を読み込み直せませんでした";
+"Couldn't create %@" = "%@ を作成できませんでした";
+"Couldn't move %@ to the Trash" = "%@ をゴミ箱に入れられませんでした";
+"%@ already exists." = "%@ はすでにあります。";
+"The top level of a launchd property list must be a dictionary." = "launchd のプロパティリストは、最上位が dict でなければなりません。";
+"The text isn't a valid property list: %@" = "プロパティリストとして正しくありません: %@";
+"The property list needs a Label string." = "プロパティリストに Label の文字列が必要です。";
+"launchctl gives this error when the job is already loaded, is disabled, or has a property list launchd can't use." = "launchctl は、ジョブがすでに読み込まれているとき、無効にされているとき、launchd が使えないプロパティリストのときにこのエラーを返します。";
