@@ -170,3 +170,53 @@ struct TrashCommandTests {
         #expect(AdminShell.appleScriptEscaped(#"mv 'a "b"\c'"#) == #"mv 'a \"b\"\\c'"#)
     }
 }
+
+struct DescriptionTests {
+    func write(_ plist: [String: Any]) throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        return url
+    }
+
+    @Test func readsTheDescriptionKey() throws {
+        let job = Job(url: try write(["Label": "a", "Description": "  Writes the weekly macro page.\n"]), source: .userAgents)
+        #expect(job.jobDescription == "Writes the weekly macro page.")
+    }
+
+    @Test func blankOrMissingDescriptionIsNil() throws {
+        #expect(Job(url: try write(["Label": "a", "Description": "  "]), source: .userAgents).jobDescription == nil)
+        #expect(Job(url: try write(["Label": "a"]), source: .userAgents).jobDescription == nil)
+        #expect(Job(url: try write(["Label": "a", "Description": 3]), source: .userAgents).jobDescription == nil)
+    }
+
+    @Test func listRowShowsTheDescriptionInsteadOfTheCommand() throws {
+        let described = Job(url: try write(["Label": "a", "Description": "Backs up notes", "ProgramArguments": ["/bin/echo", "hi"]]), source: .userAgents)
+        #expect(described.subtitle == "Backs up notes")
+        let plain = Job(url: try write(["Label": "a", "ProgramArguments": ["/bin/echo", "hi"]]), source: .userAgents)
+        #expect(plain.subtitle == "echo hi")
+    }
+
+    @Test func settingTheDescriptionKeepsTheOtherKeys() throws {
+        let original = try PropertyListSerialization.data(
+            fromPropertyList: ["Label": "a", "RunAtLoad": false, "ProgramArguments": ["/bin/echo"]], format: .xml, options: 0)
+        let updated = try JobDescription.setting("  Says hello  ", in: original)
+        let plist = try #require(try PropertyListSerialization.propertyList(from: updated, format: nil) as? [String: Any])
+        #expect(plist["Description"] as? String == "Says hello")
+        #expect(plist["Label"] as? String == "a")
+        #expect(plist["RunAtLoad"] as? Bool == false)
+        #expect(plist["ProgramArguments"] as? [String] == ["/bin/echo"])
+        #expect(String(decoding: updated, as: UTF8.self).hasPrefix("<?xml"))
+
+        let cleared = try JobDescription.setting(" ", in: updated)
+        let clearedPlist = try #require(try PropertyListSerialization.propertyList(from: cleared, format: nil) as? [String: Any])
+        #expect(clearedPlist["Description"] == nil)
+        #expect(clearedPlist["Label"] as? String == "a")
+    }
+
+    @Test func settingTheDescriptionRejectsNonDictionaries() throws {
+        let array = try PropertyListSerialization.data(fromPropertyList: ["a"], format: .xml, options: 0)
+        #expect(throws: (any Error).self) { try JobDescription.setting("x", in: array) }
+    }
+}

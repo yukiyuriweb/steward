@@ -78,6 +78,7 @@ struct JobOverview: View {
                     }
                 }
             }
+            DescriptionSection(job: job).id(job.id)
             Section {
                 LabeledContent("Status", value: StateText.string(for: state))
                 if let runs = details?["runs"] {
@@ -125,6 +126,47 @@ struct JobOverview: View {
             let target = job.serviceTarget
             details = await Task.detached { Launchctl.details(of: target) }.value
         }
+    }
+}
+
+/// What the job is for, from its `Description` key. Your own agents' descriptions can be
+/// edited here; the text is saved when you press Return or leave the field.
+struct DescriptionSection: View {
+    @Environment(LaunchdStore.self) private var store
+    let job: Job
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if job.source.isEditable && job.isValid {
+            Section {
+                TextField("Description", text: $text, prompt: Text("What is this job for?"), axis: .vertical)
+                    .labelsHidden()
+                    .lineLimit(1...6)
+                    .focused($focused)
+                    .onSubmit(save)
+                    .onChange(of: focused) { if !focused { save() } }
+                    .disabled(store.hasUnsavedChanges(job))
+            } header: {
+                Text("Description")
+            } footer: {
+                if store.hasUnsavedChanges(job) {
+                    Text("Save or revert the property list first.")
+                } else {
+                    Text("Kept in the property list's Description key, which launchd ignores.")
+                }
+            }
+            .task(id: "\(job.id) \(job.jobDescription ?? "")") { text = job.jobDescription ?? "" }
+        } else if let description = job.jobDescription {
+            Section("Description") {
+                Text(description).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func save() {
+        let text = text
+        Task { await store.setDescription(text, for: job) }
     }
 }
 

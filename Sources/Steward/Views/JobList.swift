@@ -10,7 +10,11 @@ struct JobList: View {
     private var jobs: [Job] {
         let all = store.jobs(for: item)
         guard !search.isEmpty else { return all }
-        return all.filter { $0.label.localizedCaseInsensitiveContains(search) || $0.commandLine.localizedCaseInsensitiveContains(search) }
+        return all.filter {
+            $0.label.localizedCaseInsensitiveContains(search)
+                || $0.commandLine.localizedCaseInsensitiveContains(search)
+                || ($0.jobDescription?.localizedCaseInsensitiveContains(search) ?? false)
+        }
     }
 
     var body: some View {
@@ -75,7 +79,7 @@ struct JobRow: View {
                             .help(next.formatted(date: .complete, time: .shortened))
                     }
                 }
-                Text(subtitle)
+                Text(job.subtitle)
                     .font(.subheadline)
                     .foregroundStyle(job.isLeftover ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
@@ -83,11 +87,6 @@ struct JobRow: View {
             }
         }
         .padding(.vertical, 2)
-    }
-
-    private var subtitle: String {
-        if !job.isValid { return String(localized: "Not a valid property list") }
-        return job.leftoverReason ?? job.commandSummary
     }
 }
 

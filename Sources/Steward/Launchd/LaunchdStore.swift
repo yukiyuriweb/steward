@@ -172,6 +172,21 @@ final class LaunchdStore {
         }
     }
 
+    /// Writes what the job is for into its property list's `Description` key, or removes the key
+    /// when the text is blank. launchd ignores the key, so the job isn't reloaded.
+    func setDescription(_ text: String, for job: Job) async {
+        guard job.source.isEditable, drafts[job.id] == nil,
+              JobDescription.normalized(text) != job.jobDescription else { return }
+        do {
+            let data = try JobDescription.setting(text, in: Data(contentsOf: job.url))
+            try data.write(to: job.url, options: .atomic)
+        } catch {
+            self.error = ActionError(title: String(localized: "Couldn't save the description of \(job.label)"),
+                                     message: error.localizedDescription)
+        }
+        await reload()
+    }
+
     /// Unloads the job and moves its property list to the Trash. Jobs outside your home folder
     /// need an administrator password; their helper tool goes to the Trash with them.
     func delete(_ job: Job) async {

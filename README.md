@@ -6,6 +6,7 @@ A lightweight, native macOS app for looking after your Mac — no Electron. It s
 - Shows each job's state (running, waiting, failed last time, not loaded or disabled), its runs since loading and last exit code, its schedule in words — `StartCalendarInterval`, `StartInterval`, `RunAtLoad`, `KeepAlive`, `WatchPaths` and the rest — and the date of its next calendar run
 - Run Now, Stop, Restart, Enable (load, now and at login) and Disable (unload, and keep it from loading at login) for agents in your session
 - Edits your own agents' property lists as text, with XML highlighting; checks that the text is a valid property list before saving, and reloads a loaded job so the change takes effect. Binary property lists are shown and saved as XML
+- Shows what each job is for from a `Description` string in its property list, in the list and in the job's overview, and finds jobs by it. launchd ignores keys it doesn't know, so the note lives in the file itself; you can write it for your own agents in the overview
 - Follows the job's `StandardOutPath` and `StandardErrorPath` logs as they grow
 - Finds jobs left behind by apps you removed — their program is gone, or none of their apps is installed — and moves them to the Trash, together with their helper tool in `/Library/PrivilegedHelperTools`. Daemons and agents outside your home folder ask for an administrator password
 - Written in Swift with SwiftUI only — no Electron, no dependencies

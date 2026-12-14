@@ -68,6 +68,8 @@ struct Job: Identifiable, Hashable, Sendable {
     let url: URL
     let source: JobSource
     let label: String
+    /// What the job is for, from the property list's `Description` key. launchd ignores the key.
+    let jobDescription: String?
     /// False when the file couldn't be read as a property list dictionary.
     let isValid: Bool
     let arguments: [String]
@@ -99,6 +101,13 @@ struct Job: Identifiable, Hashable, Sendable {
     }
 
     var isLeftover: Bool { leftoverReason != nil }
+
+    /// The second line of the job's row: why it's broken or left behind, else its description,
+    /// else its command.
+    var subtitle: String {
+        if !isValid { return String(localized: "Not a valid property list") }
+        return leftoverReason ?? jobDescription ?? commandSummary
+    }
 
     var serviceTarget: String { "\(source.domain)/\(label)" }
 
@@ -136,6 +145,7 @@ extension Job {
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else {
             label = fileLabel
+            jobDescription = nil
             isValid = false
             arguments = []
             schedule = Schedule()
@@ -150,6 +160,7 @@ extension Job {
             return
         }
         label = plist["Label"] as? String ?? fileLabel
+        jobDescription = JobDescription.normalized(plist[JobDescription.key] as? String)
         isValid = true
         if let args = plist["ProgramArguments"] as? [String], !args.isEmpty {
             arguments = args
@@ -178,6 +189,34 @@ extension Job {
     var helperTool: String? {
         guard let programPath, programExists, programPath.hasPrefix("/Library/PrivilegedHelperTools/") else { return nil }
         return programPath
+    }
+}
+
+/// The `Description` key: a free-text note on what a job is for. launchd has no key for this
+/// and ignores keys it doesn't know, so the note can live in the property list itself.
+enum JobDescription {
+    static let key = "Description"
+
+    struct NotADictionary: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "The top level of a launchd property list must be a dictionary.")
+        }
+    }
+
+    /// The text trimmed, or nil when nothing is left.
+    static func normalized(_ text: String?) -> String? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+
+    /// The property list with its description set, or removed when the text is blank, written
+    /// back as XML. The other keys are kept as they are.
+    static func setting(_ text: String, in data: Data) throws -> Data {
+        guard var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            throw NotADictionary()
+        }
+        plist[key] = normalized(text)
+        return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
     }
 }
 

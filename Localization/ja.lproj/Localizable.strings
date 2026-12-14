@@ -112,3 +112,10 @@
 "Starting, stopping and editing this job need administrator rights, so Steward only lets you move it to the Trash." = "このジョブの起動・停止・編集には管理者権限が要るため、Steward ではゴミ箱に入れることだけができます。";
 "The job is unloaded first, and its file is moved to the Trash:" = "ジョブを取り外してから、次のファイルをゴミ箱に入れます:";
 "This needs an administrator password. Finder's Put Back won't work for these files; move them back yourself if you need them." = "管理者のパスワードが必要です。これらのファイルは Finder の「戻す」では戻せないので、必要なら手で元の場所に移してください。";
+
+/* Description */
+"Description" = "説明";
+"What is this job for?" = "このジョブは何のためのものですか？";
+"Save or revert the property list first." = "先にプロパティリストを保存するか、変更を取り消してください。";
+"Kept in the property list's Description key, which launchd ignores." = "プロパティリストの Description キーに保存します。launchd はこのキーを使いません。";
+"Couldn't save the description of %@" = "%@ の説明を保存できませんでした";
