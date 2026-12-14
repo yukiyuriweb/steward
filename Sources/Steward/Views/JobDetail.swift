@@ -157,6 +157,9 @@ struct DescriptionCard: View {
                     .focused($focused)
                     .onSubmit(save)
                     .onChange(of: focused) { if !focused { save() } }
+                    // Choosing another job or tab while typing removes the field without
+                    // taking its focus away first.
+                    .onDisappear(perform: save)
                     .disabled(store.hasUnsavedChanges(job))
                 if store.hasUnsavedChanges(job) {
                     Text("Save or revert the property list first.")

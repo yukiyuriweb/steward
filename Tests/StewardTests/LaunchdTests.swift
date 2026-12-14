@@ -220,3 +220,24 @@ struct DescriptionTests {
         #expect(throws: (any Error).self) { try JobDescription.setting("x", in: array) }
     }
 }
+
+@MainActor struct DescriptionSavingTests {
+    @Test func savesWhenThePropertyListDraftMatchesTheFile() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "dev.example.job"], format: .xml, options: 0).write(to: url)
+        let job = Job(url: url, source: .userAgents)
+
+        let store = LaunchdStore()
+        // Editing the Property List tab and undoing it leaves a draft equal to the file.
+        store.drafts[job.id] = LaunchdStore.text(of: url)
+        #expect(!store.hasUnsavedChanges(job))
+
+        await store.setDescription("Says hello", for: job)
+        #expect(Job(url: url, source: .userAgents).jobDescription == "Says hello")
+        #expect(store.drafts[job.id] == nil)
+        #expect(store.error == nil)
+    }
+}
