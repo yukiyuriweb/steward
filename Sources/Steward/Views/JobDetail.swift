@@ -66,6 +66,7 @@ struct JobOverview: View {
 
     var body: some View {
         Form {
+            DescriptionSection(job: job).id(job.id)
             if let reason = job.leftoverReason {
                 Section {
                     Label {
@@ -78,7 +79,6 @@ struct JobOverview: View {
                     }
                 }
             }
-            DescriptionSection(job: job).id(job.id)
             Section {
                 LabeledContent("Status", value: StateText.string(for: state))
                 if let runs = details?["runs"] {
@@ -142,7 +142,9 @@ struct DescriptionSection: View {
             Section {
                 TextField("Description", text: $text, prompt: Text("What is this job for?"), axis: .vertical)
                     .labelsHidden()
+                    .textFieldStyle(.plain)
                     .lineLimit(1...6)
+                    .modifier(DescriptionStyle())
                     .focused($focused)
                     .onSubmit(save)
                     .onChange(of: focused) { if !focused { save() } }
@@ -159,7 +161,9 @@ struct DescriptionSection: View {
             .task(id: "\(job.id) \(job.jobDescription ?? "")") { text = job.jobDescription ?? "" }
         } else if let description = job.jobDescription {
             Section("Description") {
-                Text(description).textSelection(.enabled)
+                Text(description)
+                    .textSelection(.enabled)
+                    .modifier(DescriptionStyle())
             }
         }
     }
@@ -167,6 +171,17 @@ struct DescriptionSection: View {
     private func save() {
         let text = text
         Task { await store.setDescription(text, for: job) }
+    }
+}
+
+/// Sets the description apart from the rest of the overview: larger text on a pale tint of
+/// the accent color, so it's the first thing you read.
+private struct DescriptionStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.title3)
+            .padding(.vertical, 4)
+            .listRowBackground(Color.accentColor.opacity(0.12))
     }
 }
 
