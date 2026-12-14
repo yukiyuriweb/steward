@@ -170,3 +170,120 @@ struct TrashCommandTests {
         #expect(AdminShell.appleScriptEscaped(#"mv 'a "b"\c'"#) == #"mv 'a \"b\"\\c'"#)
     }
 }
+
+struct DescriptionTests {
+    func write(_ plist: [String: Any]) throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        return url
+    }
+
+    @Test func readsTheDescriptionKey() throws {
+        let job = Job(url: try write(["Label": "a", "Description": "  Writes the weekly macro page.\n"]), source: .userAgents)
+        #expect(job.jobDescription == "Writes the weekly macro page.")
+    }
+
+    @Test func blankOrMissingDescriptionIsNil() throws {
+        #expect(Job(url: try write(["Label": "a", "Description": "  "]), source: .userAgents).jobDescription == nil)
+        #expect(Job(url: try write(["Label": "a"]), source: .userAgents).jobDescription == nil)
+        #expect(Job(url: try write(["Label": "a", "Description": 3]), source: .userAgents).jobDescription == nil)
+    }
+
+    @Test func listRowShowsTheDescriptionInsteadOfTheCommand() throws {
+        let described = Job(url: try write(["Label": "a", "Description": "Backs up notes", "ProgramArguments": ["/bin/echo", "hi"]]), source: .userAgents)
+        #expect(described.subtitle == "Backs up notes")
+        let plain = Job(url: try write(["Label": "a", "ProgramArguments": ["/bin/echo", "hi"]]), source: .userAgents)
+        #expect(plain.subtitle == "echo hi")
+    }
+
+    @Test func settingTheDescriptionKeepsTheOtherKeys() throws {
+        let original = try PropertyListSerialization.data(
+            fromPropertyList: ["Label": "a", "RunAtLoad": false, "ProgramArguments": ["/bin/echo"]], format: .xml, options: 0)
+        let updated = try JobDescription.setting("  Says hello  ", in: original)
+        let plist = try #require(try PropertyListSerialization.propertyList(from: updated, format: nil) as? [String: Any])
+        #expect(plist["Description"] as? String == "Says hello")
+        #expect(plist["Label"] as? String == "a")
+        #expect(plist["RunAtLoad"] as? Bool == false)
+        #expect(plist["ProgramArguments"] as? [String] == ["/bin/echo"])
+        #expect(String(decoding: updated, as: UTF8.self).hasPrefix("<?xml"))
+
+        let cleared = try JobDescription.setting(" ", in: updated)
+        let clearedPlist = try #require(try PropertyListSerialization.propertyList(from: cleared, format: nil) as? [String: Any])
+        #expect(clearedPlist["Description"] == nil)
+        #expect(clearedPlist["Label"] as? String == "a")
+    }
+
+    @Test func settingTheDescriptionRejectsNonDictionaries() throws {
+        let array = try PropertyListSerialization.data(fromPropertyList: ["a"], format: .xml, options: 0)
+        #expect(throws: (any Error).self) { try JobDescription.setting("x", in: array) }
+    }
+}
+
+@MainActor struct DescriptionSavingTests {
+    @Test func savesWhenThePropertyListDraftMatchesTheFile() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "dev.example.job"], format: .xml, options: 0).write(to: url)
+        let job = Job(url: url, source: .userAgents)
+
+        let store = LaunchdStore()
+        // Editing the Property List tab and undoing it leaves a draft equal to the file.
+        store.drafts[job.id] = LaunchdStore.text(of: url)
+        #expect(!store.hasUnsavedChanges(job))
+
+        await store.setDescription("Says hello", for: job)
+        #expect(Job(url: url, source: .userAgents).jobDescription == "Says hello")
+        #expect(store.drafts[job.id] == nil)
+        #expect(store.error == nil)
+    }
+
+    @Test func skipsWhileThePropertyListHasUnsavedChanges() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "dev.example.job"], format: .xml, options: 0).write(to: url)
+        let job = Job(url: url, source: .userAgents)
+        let before = try Data(contentsOf: url)
+
+        let store = LaunchdStore()
+        store.drafts[job.id] = "<plist><dict><key>Label</key><string>changed</string></dict></plist>"
+        #expect(store.hasUnsavedChanges(job))
+
+        await store.setDescription("Says hello", for: job)
+        #expect(try Data(contentsOf: url) == before)
+        #expect(store.drafts[job.id] != nil)
+    }
+}
+
+struct DescriptionEditTests {
+    @Test func leavingWithoutTypingSavesNothing() {
+        // The card can disappear before the user types anything; that must not erase the key.
+        var edit = DescriptionEdit("Backs up notes")
+        #expect(edit.text == "Backs up notes")
+        #expect(edit.takeChange() == nil)
+    }
+
+    @Test func aChangeIsSavedOnce() {
+        var edit = DescriptionEdit(nil)
+        edit.text = "  Says hello "
+        #expect(edit.takeChange() == "  Says hello ")
+        // Return, then losing focus, then disappearing all ask to save the same text.
+        #expect(edit.takeChange() == nil)
+        edit.text = "Says hello"
+        #expect(edit.takeChange() == nil)
+        edit.text = ""
+        #expect(edit.takeChange() == "")
+    }
+
+    @Test func syncsWithTheFile() {
+        var edit = DescriptionEdit("Old")
+        edit.sync("New")
+        #expect(edit.text == "New")
+        #expect(edit.takeChange() == nil)
+    }
+}

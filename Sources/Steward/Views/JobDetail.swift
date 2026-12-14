@@ -65,6 +65,18 @@ struct JobOverview: View {
     @State private var details: [String: String]?
 
     var body: some View {
+        VStack(spacing: 0) {
+            DescriptionCard(job: job)
+                .id(job.id)
+            form
+        }
+        .task(id: "\(job.id) \(store.generation)") {
+            let target = job.serviceTarget
+            details = await Task.detached { Launchctl.details(of: target) }.value
+        }
+    }
+
+    private var form: some View {
         Form {
             if let reason = job.leftoverReason {
                 Section {
@@ -121,9 +133,71 @@ struct JobOverview: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: "\(job.id) \(store.generation)") {
-            let target = job.serviceTarget
-            details = await Task.detached { Launchctl.details(of: target) }.value
+    }
+}
+
+/// What the job is for, from its `Description` key, on a pale tint of the accent color above
+/// the overview, so it's the first thing you read. Your own agents' descriptions can be edited
+/// here; the text is saved when you press Return or leave the field.
+struct DescriptionCard: View {
+    @Environment(LaunchdStore.self) private var store
+    let job: Job
+    @State private var edit: DescriptionEdit
+    @FocusState private var focused: Bool
+
+    init(job: Job) {
+        self.job = job
+        // Start from the job's description, so leaving the card before typing saves nothing.
+        _edit = State(initialValue: DescriptionEdit(job.jobDescription))
+    }
+
+    var body: some View {
+        if job.source.isEditable && job.isValid {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Description", text: $edit.text, prompt: Text("What is this job for?"), axis: .vertical)
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(.title3)
+                    .lineLimit(1...6)
+                    .focused($focused)
+                    .onSubmit(save)
+                    .onChange(of: focused) { if !focused { save() } }
+                    // Choosing another job or tab while typing removes the field without
+                    // taking its focus away first.
+                    .onDisappear(perform: save)
+                    .disabled(store.hasUnsavedChanges(job))
+                if store.hasUnsavedChanges(job) {
+                    Text("Save or revert the property list first.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .modifier(CardStyle())
+            .help("Kept in the property list's Description key, which launchd ignores.")
+            .onChange(of: job.jobDescription) { edit.sync(job.jobDescription) }
+        } else if let description = job.jobDescription {
+            Text(description)
+                .font(.title3)
+                .textSelection(.enabled)
+                .modifier(CardStyle())
+        }
+    }
+
+    private func save() {
+        guard !store.hasUnsavedChanges(job), let text = edit.takeChange() else { return }
+        Task { await store.setDescription(text, for: job) }
+    }
+
+    /// A pale tint of the accent color, inset like the form's sections below it. The inset is
+    /// part of the card, so a job without one leaves no gap.
+    private struct CardStyle: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 12))
+                .padding([.horizontal, .top], 20)
         }
     }
 }
