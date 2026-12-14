@@ -65,8 +65,20 @@ struct JobOverview: View {
     @State private var details: [String: String]?
 
     var body: some View {
+        VStack(spacing: 0) {
+            DescriptionCard(job: job)
+                .id(job.id)
+                .padding([.horizontal, .top], 20)
+            form
+        }
+        .task(id: "\(job.id) \(store.generation)") {
+            let target = job.serviceTarget
+            details = await Task.detached { Launchctl.details(of: target) }.value
+        }
+    }
+
+    private var form: some View {
         Form {
-            DescriptionSection(job: job).id(job.id)
             if let reason = job.leftoverReason {
                 Section {
                     Label {
@@ -122,16 +134,13 @@ struct JobOverview: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: "\(job.id) \(store.generation)") {
-            let target = job.serviceTarget
-            details = await Task.detached { Launchctl.details(of: target) }.value
-        }
     }
 }
 
-/// What the job is for, from its `Description` key. Your own agents' descriptions can be
-/// edited here; the text is saved when you press Return or leave the field.
-struct DescriptionSection: View {
+/// What the job is for, from its `Description` key, on a pale tint of the accent color above
+/// the overview, so it's the first thing you read. Your own agents' descriptions can be edited
+/// here; the text is saved when you press Return or leave the field.
+struct DescriptionCard: View {
     @Environment(LaunchdStore.self) private var store
     let job: Job
     @State private var text = ""
@@ -139,32 +148,30 @@ struct DescriptionSection: View {
 
     var body: some View {
         if job.source.isEditable && job.isValid {
-            Section {
+            VStack(alignment: .leading, spacing: 6) {
                 TextField("Description", text: $text, prompt: Text("What is this job for?"), axis: .vertical)
                     .labelsHidden()
                     .textFieldStyle(.plain)
+                    .font(.title3)
                     .lineLimit(1...6)
-                    .modifier(DescriptionStyle())
                     .focused($focused)
                     .onSubmit(save)
                     .onChange(of: focused) { if !focused { save() } }
                     .disabled(store.hasUnsavedChanges(job))
-            } header: {
-                Text("Description")
-            } footer: {
                 if store.hasUnsavedChanges(job) {
                     Text("Save or revert the property list first.")
-                } else {
-                    Text("Kept in the property list's Description key, which launchd ignores.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .task(id: "\(job.id) \(job.jobDescription ?? "")") { text = job.jobDescription ?? "" }
+            .modifier(CardStyle())
+            .help("Kept in the property list's Description key, which launchd ignores.")
+            .task(id: job.jobDescription ?? "") { text = job.jobDescription ?? "" }
         } else if let description = job.jobDescription {
-            Section("Description") {
-                Text(description)
-                    .textSelection(.enabled)
-                    .modifier(DescriptionStyle())
-            }
+            Text(description)
+                .font(.title3)
+                .textSelection(.enabled)
+                .modifier(CardStyle())
         }
     }
 
@@ -172,16 +179,15 @@ struct DescriptionSection: View {
         let text = text
         Task { await store.setDescription(text, for: job) }
     }
-}
 
-/// Sets the description apart from the rest of the overview: larger text on a pale tint of
-/// the accent color, so it's the first thing you read.
-private struct DescriptionStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .font(.title3)
-            .padding(.vertical, 4)
-            .listRowBackground(Color.accentColor.opacity(0.12))
+    private struct CardStyle: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 12))
+        }
     }
 }
 
