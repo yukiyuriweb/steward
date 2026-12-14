@@ -240,4 +240,50 @@ struct DescriptionTests {
         #expect(store.drafts[job.id] == nil)
         #expect(store.error == nil)
     }
+
+    @Test func skipsWhileThePropertyListHasUnsavedChanges() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "job.plist")
+        try PropertyListSerialization.data(fromPropertyList: ["Label": "dev.example.job"], format: .xml, options: 0).write(to: url)
+        let job = Job(url: url, source: .userAgents)
+        let before = try Data(contentsOf: url)
+
+        let store = LaunchdStore()
+        store.drafts[job.id] = "<plist><dict><key>Label</key><string>changed</string></dict></plist>"
+        #expect(store.hasUnsavedChanges(job))
+
+        await store.setDescription("Says hello", for: job)
+        #expect(try Data(contentsOf: url) == before)
+        #expect(store.drafts[job.id] != nil)
+    }
+}
+
+struct DescriptionEditTests {
+    @Test func leavingWithoutTypingSavesNothing() {
+        // The card can disappear before the user types anything; that must not erase the key.
+        var edit = DescriptionEdit("Backs up notes")
+        #expect(edit.text == "Backs up notes")
+        #expect(edit.takeChange() == nil)
+    }
+
+    @Test func aChangeIsSavedOnce() {
+        var edit = DescriptionEdit(nil)
+        edit.text = "  Says hello "
+        #expect(edit.takeChange() == "  Says hello ")
+        // Return, then losing focus, then disappearing all ask to save the same text.
+        #expect(edit.takeChange() == nil)
+        edit.text = "Says hello"
+        #expect(edit.takeChange() == nil)
+        edit.text = ""
+        #expect(edit.takeChange() == "")
+    }
+
+    @Test func syncsWithTheFile() {
+        var edit = DescriptionEdit("Old")
+        edit.sync("New")
+        #expect(edit.text == "New")
+        #expect(edit.takeChange() == nil)
+    }
 }

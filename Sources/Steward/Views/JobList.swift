@@ -83,7 +83,8 @@ struct JobRow: View {
                     .font(.subheadline)
                     .foregroundStyle(job.isLeftover ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    // A description reads best cut at the end; a command keeps both ends.
+                    .truncationMode(job.subtitle == job.jobDescription ? .tail : .middle)
             }
         }
         .padding(.vertical, 2)

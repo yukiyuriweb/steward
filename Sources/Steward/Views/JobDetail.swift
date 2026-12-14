@@ -68,7 +68,6 @@ struct JobOverview: View {
         VStack(spacing: 0) {
             DescriptionCard(job: job)
                 .id(job.id)
-                .padding([.horizontal, .top], 20)
             form
         }
         .task(id: "\(job.id) \(store.generation)") {
@@ -143,13 +142,19 @@ struct JobOverview: View {
 struct DescriptionCard: View {
     @Environment(LaunchdStore.self) private var store
     let job: Job
-    @State private var text = ""
+    @State private var edit: DescriptionEdit
     @FocusState private var focused: Bool
+
+    init(job: Job) {
+        self.job = job
+        // Start from the job's description, so leaving the card before typing saves nothing.
+        _edit = State(initialValue: DescriptionEdit(job.jobDescription))
+    }
 
     var body: some View {
         if job.source.isEditable && job.isValid {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Description", text: $text, prompt: Text("What is this job for?"), axis: .vertical)
+                TextField("Description", text: $edit.text, prompt: Text("What is this job for?"), axis: .vertical)
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .font(.title3)
@@ -169,7 +174,7 @@ struct DescriptionCard: View {
             }
             .modifier(CardStyle())
             .help("Kept in the property list's Description key, which launchd ignores.")
-            .task(id: job.jobDescription ?? "") { text = job.jobDescription ?? "" }
+            .onChange(of: job.jobDescription) { edit.sync(job.jobDescription) }
         } else if let description = job.jobDescription {
             Text(description)
                 .font(.title3)
@@ -179,10 +184,12 @@ struct DescriptionCard: View {
     }
 
     private func save() {
-        let text = text
+        guard !store.hasUnsavedChanges(job), let text = edit.takeChange() else { return }
         Task { await store.setDescription(text, for: job) }
     }
 
+    /// A pale tint of the accent color, inset like the form's sections below it. The inset is
+    /// part of the card, so a job without one leaves no gap.
     private struct CardStyle: ViewModifier {
         func body(content: Content) -> some View {
             content
@@ -190,6 +197,7 @@ struct DescriptionCard: View {
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 12))
+                .padding([.horizontal, .top], 20)
         }
     }
 }

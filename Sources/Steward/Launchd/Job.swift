@@ -220,6 +220,32 @@ enum JobDescription {
     }
 }
 
+/// The description being edited in the overview, and the one last saved, so that a field
+/// that disappears untouched saves nothing and one change is written only once.
+struct DescriptionEdit: Equatable {
+    var text: String
+    private(set) var saved: String?
+
+    init(_ description: String?) {
+        text = description ?? ""
+        saved = description
+    }
+
+    /// The text to write if it differs from what was last saved, marking it saved; else nil.
+    mutating func takeChange() -> String? {
+        let normalized = JobDescription.normalized(text)
+        guard normalized != saved else { return nil }
+        saved = normalized
+        return text
+    }
+
+    /// Follows a description that changed in the file.
+    mutating func sync(_ description: String?) {
+        guard description != saved else { return }
+        self = DescriptionEdit(description)
+    }
+}
+
 enum JobScanner {
     static func scan(_ source: JobSource) -> [Job] {
         let urls = (try? FileManager.default.contentsOfDirectory(at: source.directory, includingPropertiesForKeys: nil)) ?? []
