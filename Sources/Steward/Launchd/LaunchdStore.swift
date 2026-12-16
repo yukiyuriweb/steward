@@ -26,6 +26,9 @@ struct ActionError: Identifiable {
 @MainActor @Observable
 final class LaunchdStore {
     private(set) var jobs: [JobSource: [Job]] = [:]
+    private(set) var backgroundItems: [BackgroundItem] = []
+    private(set) var hasLoadedBackgroundItems = false
+    private(set) var isLoadingBackgroundItems = false
     private var services: [String: [String: ServiceStatus]] = [:]
     private var overrides: [String: [String: Bool]] = [:]
     /// Bumped on every status refresh, so views can reload what they derive from it.
@@ -34,11 +37,27 @@ final class LaunchdStore {
     /// Unsaved edits of property lists, by job ID.
     var drafts: [Job.ID: String] = [:]
     var error: ActionError?
+    var notice: ActionError?
     var pendingDeletion: Job?
+    var pendingBTMReset = false
 
     func job(id: Job.ID?) -> Job? {
         guard let id else { return nil }
         return jobs.values.lazy.flatMap { $0 }.first { $0.id == id }
+    }
+
+    func backgroundItem(id: BackgroundItem.ID?) -> BackgroundItem? {
+        guard let id else { return nil }
+        return backgroundItems.first { $0.id == id }
+    }
+
+    var missingBackgroundItems: [BackgroundItem] {
+        backgroundItems.filter(\.isMissing)
+    }
+
+    /// Items currently disallowed (turned off) in System Settings, excluding missing ones.
+    var disallowedBackgroundItems: [BackgroundItem] {
+        backgroundItems.filter { !$0.isAllowed && !$0.isMissing }
     }
 
     func state(of job: Job) -> JobState {
@@ -54,11 +73,25 @@ final class LaunchdStore {
     // MARK: Loading
 
     /// Rescans the property lists and refreshes their status.
+    /// Login items (`sfltool dumpbtm`) ask macOS for administrator authorization, so they are
+    /// loaded only when the user explicitly requests it via `loadBackgroundItems()`.
     func reload() async {
         jobs = await Task.detached {
             Dictionary(uniqueKeysWithValues: JobSource.allCases.map { ($0, JobScanner.scan($0)) })
         }.value
         await refreshStatus()
+    }
+
+    /// Runs `sfltool dumpbtm` once on explicit user action.
+    func loadBackgroundItems() async {
+        guard !isLoadingBackgroundItems else { return }
+        isLoadingBackgroundItems = true
+        defer { isLoadingBackgroundItems = false }
+        let output = await Task.detached { BTMTool.dump() }.value
+        if let output {
+            backgroundItems = BTMTool.parse(output)
+            hasLoadedBackgroundItems = true
+        }
     }
 
     func refreshStatus() async {
@@ -217,6 +250,22 @@ final class LaunchdStore {
         await reload()
     }
 
+    /// Resets macOS Background Task Management (`sfltool resetbtm`) as administrator.
+    func resetBackgroundItems() async {
+        switch AdminShell.run(BTMTool.resetCommand) {
+        case .succeeded:
+            notice = ActionError(
+                title: String(localized: "Login Items Database Reset"),
+                message: String(localized: "Restart your Mac to finish clearing removed apps from System Settings → General → Login Items & Extensions.")
+            )
+            await reload()
+        case .cancelled:
+            break
+        case .failed(let message):
+            error = ActionError(title: String(localized: "Couldn't reset the login items database"), message: message)
+        }
+    }
+
     /// Jobs that look left behind by apps that were removed.
     var leftovers: [Job] {
         JobSource.allCases.flatMap { jobs[$0] ?? [] }.filter(\.isLeftover)
@@ -226,11 +275,24 @@ final class LaunchdStore {
         switch item {
         case .jobs(let source): jobs[source] ?? []
         case .leftovers: leftovers
+        case .loginItems: []
+        }
+    }
+
+    func badgeCount(for item: SidebarItem) -> Int {
+        switch item {
+        case .jobs(let source): jobs[source]?.count ?? 0
+        case .leftovers: leftovers.count
+        case .loginItems: missingBackgroundItems.count
         }
     }
 
     func revealInFinder(_ job: Job) {
         NSWorkspace.shared.activateFileViewerSelecting([job.url])
+    }
+
+    func revealInFinder(path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
     }
 
     /// Runs launchctl commands in order, stopping at the first that fails, then reloads.
