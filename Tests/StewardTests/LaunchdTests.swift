@@ -326,6 +326,21 @@ struct BTMToolTests {
               Executable Path: /Applications/Shared.app/Contents/MacOS/Shared
 
         ========================
+         Records for UID 0 : FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000000
+        ========================
+
+         Items:
+
+         #1:
+                         UUID: 66666666-6666-6666-6666-666666666666
+                         Name: Root Only Daemon
+               Developer Name: Example Dev
+                         Type: daemon (0x10)
+                  Disposition: [enabled, allowed, not notified] (0x3)
+                   Identifier: 16.com.example.rootonly
+                          URL: /Applications/Shared.app
+
+        ========================
          Records for UID 501 : CF508A63-A958-40C5-8949-DC655ACD184D
         ========================
 
@@ -378,8 +393,9 @@ struct BTMToolTests {
         ]
         let items = BTMTool.parse(sample, currentUID: "501", homePath: "/Users/yuki", fileExists: { existing.contains($0) })
 
-        // developer record is excluded
-        #expect(items.count == 4)
+        // developer record is excluded; UID -2, 0 and 501 are merged
+        #expect(items.count == 5)
+        #expect(items.contains { $0.identifier == "16.com.example.rootonly" && !$0.isMissing })
         // Missing items are sorted first
         #expect(items[0].isMissing)
         #expect(items[1].isMissing)

@@ -203,9 +203,6 @@ struct BackgroundItemDetail: View {
                     store.revealInFinder(path: path)
                 }
             }
-            Button("Reset Database…", systemImage: "arrow.counterclockwise") {
-                store.pendingBTMReset = true
-            }
         }
     }
 

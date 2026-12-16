@@ -61,7 +61,7 @@ enum BTMTool {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Parses the output of `sfltool dumpbtm` into items for the current user and system (-2).
+    /// Parses the output of `sfltool dumpbtm` into items for the current user and system (-2, 0).
     static func parse(
         _ output: String,
         currentUID: String = String(getuid()),
@@ -69,7 +69,7 @@ enum BTMTool {
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) -> [BackgroundItem] {
         let rawRecords = parseRawRecords(output)
-        let relevantUIDs: Set<String> = [currentUID, "-2"]
+        let relevantUIDs: Set<String> = [currentUID, "-2", "0"]
         let filtered = rawRecords.filter { relevantUIDs.contains($0.uid) && $0.type != "developer" }
 
         // Resolve absolute paths per UID so relative child URLs (e.g. Contents/PlugIns/...) can
@@ -80,8 +80,8 @@ enum BTMTool {
         }
 
         var resolvedByIdentifier: [String: BackgroundItem] = [:]
-        // Process system (-2) first so currentUID overrides duplicates with the same identifier.
-        for uid in ["-2", currentUID] {
+        // Process system UIDs first so currentUID overrides duplicates with the same identifier.
+        for uid in ["-2", "0", currentUID] {
             guard let records = byUID[uid] else { continue }
             var parentURLByID: [String: String] = [:]
             for record in records {
