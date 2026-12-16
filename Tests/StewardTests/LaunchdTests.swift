@@ -144,6 +144,24 @@ struct LeftoverTests {
         #expect(!apple.isLeftover)
         #expect(!apple.source.canDelete)
     }
+
+    @Test func brokenSymlinkIsLeftover() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = directory.appending(path: "com.oracle.java.Helper-Tool.plist")
+        let missingTarget = "/Library/Internet Plug-Ins/JavaAppletPlugin.plugin/Contents/Resources/com.oracle.java.Helper-Tool.plist"
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: missingTarget)
+
+        let daemon = Job(url: link, source: .daemons)
+        #expect(!daemon.isValid)
+        #expect(daemon.brokenSymlinkTarget == missingTarget)
+        #expect(daemon.isLeftover)
+        #expect(daemon.subtitle.contains(missingTarget))
+
+        let apple = Job(url: link, source: .appleDaemons)
+        #expect(!apple.isLeftover)
+    }
 }
 
 struct TrashCommandTests {
@@ -285,5 +303,118 @@ struct DescriptionEditTests {
         edit.sync("New")
         #expect(edit.text == "New")
         #expect(edit.takeChange() == nil)
+    }
+}
+
+struct BTMToolTests {
+    @Test func parsesDumpAndDetectsMissingItems() {
+        let sample = """
+        ========================
+         Records for UID -2 : FFFFEEEE-DDDD-CCCC-BBBB-AAAAFFFFFFFE
+        ========================
+
+         Items:
+
+         #1:
+                         UUID: 11111111-1111-1111-1111-111111111111
+                         Name: Shared Daemon
+               Developer Name: Example Dev
+                         Type: daemon (0x10)
+                  Disposition: [enabled, allowed, not notified] (0x3)
+                   Identifier: 16.com.example.shared
+                          URL: /Applications/Shared.app
+              Executable Path: /Applications/Shared.app/Contents/MacOS/Shared
+
+        ========================
+         Records for UID 0 : FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000000
+        ========================
+
+         Items:
+
+         #1:
+                         UUID: 66666666-6666-6666-6666-666666666666
+                         Name: Root Only Daemon
+               Developer Name: Example Dev
+                         Type: daemon (0x10)
+                  Disposition: [enabled, allowed, not notified] (0x3)
+                   Identifier: 16.com.example.rootonly
+                          URL: /Applications/Shared.app
+
+        ========================
+         Records for UID 501 : CF508A63-A958-40C5-8949-DC655ACD184D
+        ========================
+
+         Items:
+
+         #1:
+                         UUID: 22222222-2222-2222-2222-222222222222
+                         Name: (null)
+               Developer Name: (null)
+                         Type: developer (0x20)
+                  Disposition: [disabled, allowed, notified] (0xa)
+                   Identifier: Unknown Developer
+                          URL: (null)
+          Embedded Item Identifiers:
+            #1: homebrew.mxcl.dnsmasq
+
+         #2:
+                         UUID: 33333333-3333-3333-3333-333333333333
+                         Name: Parallels Desktop
+               Developer Name: Parallels International GmbH
+                         Type: app (0x2)
+                  Disposition: [disabled, disallowed, notified] (0x8)
+                   Identifier: 2.com.parallels.desktop.console
+                          URL: /Users/501/Library/Caches/com.parallels.webinstaller/Parallels Desktop.app
+
+         #3:
+                         UUID: 44444444-4444-4444-4444-444444444444
+                         Name: ExeQLPlugin.appex
+               Developer Name: (null)
+                         Type: quicklook (0x800)
+                  Disposition: [enabled, allowed, notified] (0xb)
+                   Identifier: 2048.com.parallels.desktop.console.ExeQLPlugin
+                          URL: Contents/PlugIns/ExeQLPlugin.appex
+            Parent Identifier: 2.com.parallels.desktop.console
+
+         #4:
+                         UUID: 55555555-5555-5555-5555-555555555555
+                         Name: My App
+               Developer Name: (null)
+                         Type: app (0x2)
+                  Disposition: [enabled, disallowed, notified] (0x9)
+                   Identifier: 2.local.myapp
+                          URL: /Users/501/Applications/My App.app
+        """
+
+        let existing: Set<String> = [
+            "/Applications/Shared.app",
+            "/Applications/Shared.app/Contents/MacOS/Shared",
+            "/Users/yuki/Applications/My App.app",
+        ]
+        let items = BTMTool.parse(sample, currentUID: "501", homePath: "/Users/yuki", fileExists: { existing.contains($0) })
+
+        // developer record is excluded; UID -2, 0 and 501 are merged
+        #expect(items.count == 5)
+        #expect(items.contains { $0.identifier == "16.com.example.rootonly" && !$0.isMissing })
+        // Missing items are sorted first
+        #expect(items[0].isMissing)
+        #expect(items[1].isMissing)
+        let parallels = items.first { $0.identifier == "2.com.parallels.desktop.console" }
+        #expect(parallels?.missingPath == "/Users/yuki/Library/Caches/com.parallels.webinstaller/Parallels Desktop.app")
+        #expect(parallels?.isAllowed == false)
+
+        let plugin = items.first { $0.identifier == "2048.com.parallels.desktop.console.ExeQLPlugin" }
+        #expect(plugin?.isMissing == true)
+        #expect(plugin?.resolvedPath == "/Users/yuki/Library/Caches/com.parallels.webinstaller/Parallels Desktop.app/Contents/PlugIns/ExeQLPlugin.appex")
+
+        let myApp = items.first { $0.identifier == "2.local.myapp" }
+        #expect(myApp?.isMissing == false)
+        #expect(myApp?.isAllowed == false)
+        #expect(myApp?.resolvedPath == "/Users/yuki/Applications/My App.app")
+
+        let shared = items.first { $0.identifier == "16.com.example.shared" }
+        #expect(shared?.isMissing == false)
+        #expect(shared?.isEnabled == true)
+        #expect(shared?.isAllowed == true)
     }
 }

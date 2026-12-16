@@ -48,6 +48,8 @@ struct JobList: View {
                     case .leftovers:
                         ContentUnavailableView("No Leftovers", systemImage: item.systemImage,
                                                description: Text("No job points to a missing program or to an app that isn't installed."))
+                    case .loginItems:
+                        EmptyView()
                     }
                 } else {
                     ContentUnavailableView.search(text: search)

@@ -5,11 +5,14 @@ enum SidebarItem: Hashable {
     case jobs(JobSource)
     /// Jobs left behind by apps that were removed.
     case leftovers
+    /// Login and background items tracked by macOS (`sfltool dumpbtm`).
+    case loginItems
 
     var title: LocalizedStringResource {
         switch self {
         case .jobs(let source): source.title
         case .leftovers: "Leftovers"
+        case .loginItems: "Login Items"
         }
     }
 
@@ -17,6 +20,7 @@ enum SidebarItem: Hashable {
         switch self {
         case .jobs(let source): source.systemImage
         case .leftovers: "shippingbox"
+        case .loginItems: "list.bullet.rectangle"
         }
     }
 }
@@ -29,6 +33,7 @@ struct ContentView: View {
     @Environment(LaunchdStore.self) private var store
     @State private var sidebar: SidebarItem? = .jobs(.userAgents)
     @State private var selection: Job.ID?
+    @State private var btmSelection: BackgroundItem.ID?
     @State private var detailTab = DetailTab.overview
 
     var body: some View {
@@ -42,17 +47,30 @@ struct ContentView: View {
                 }
                 Section("Cleanup") {
                     sidebarRow(.leftovers)
+                    sidebarRow(.loginItems)
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } content: {
             if let sidebar {
-                JobList(item: sidebar, selection: $selection, detailTab: $detailTab)
+                switch sidebar {
+                case .loginItems:
+                    BackgroundItemList(selection: $btmSelection)
+                case .jobs, .leftovers:
+                    JobList(item: sidebar, selection: $selection, detailTab: $detailTab)
+                }
             } else {
                 ContentUnavailableView("Nothing Selected", systemImage: "sidebar.left")
             }
         } detail: {
-            if let job = store.job(id: selection) {
+            if sidebar == .loginItems {
+                if let item = store.backgroundItem(id: btmSelection) {
+                    BackgroundItemDetail(item: item)
+                } else {
+                    ContentUnavailableView("No Item Selected", systemImage: SidebarItem.loginItems.systemImage,
+                                           description: Text("Select a login item to inspect its path and status."))
+                }
+            } else if let job = store.job(id: selection) {
                 JobDetail(job: job, tab: $detailTab)
             } else {
                 ContentUnavailableView("No Job Selected", systemImage: "gearshape.2",
@@ -84,11 +102,27 @@ struct ContentView: View {
         } message: { job in
             Text(deletionMessage(for: job))
         }
+        .confirmationDialog(
+            String(localized: "Reset Login Items Database?"),
+            isPresented: Binding(get: { store.pendingBTMReset }, set: { store.pendingBTMReset = $0 })
+        ) {
+            Button("Reset Database", role: .destructive) {
+                Task { await store.resetBackgroundItems() }
+            }
+        } message: {
+            Text(btmResetMessage())
+        }
         .alert(store.error?.title ?? "", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } }),
                presenting: store.error) { _ in
             Button("OK") {}
         } message: { error in
             Text(error.message)
+        }
+        .alert(store.notice?.title ?? "", isPresented: Binding(get: { store.notice != nil }, set: { if !$0 { store.notice = nil } }),
+               presenting: store.notice) { _ in
+            Button("OK") {}
+        } message: { notice in
+            Text(notice.message)
         }
     }
 
@@ -98,8 +132,24 @@ struct ContentView: View {
 
     private func sidebarRow(_ item: SidebarItem) -> some View {
         Label { Text(item.title) } icon: { Image(systemName: item.systemImage) }
-            .badge(store.jobs(for: item).count)
+            .badge(store.badgeCount(for: item))
             .tag(item)
+    }
+
+    private func btmResetMessage() -> String {
+        var lines = [
+            String(localized: "This runs \"sfltool resetbtm\" with administrator privileges. Restart your Mac afterward so removed apps disappear from System Settings → General → Login Items & Extensions."),
+            String(localized: "Installed apps and your LaunchAgents are registered again automatically."),
+        ]
+        let disallowedNames = Array(NSOrderedSet(array: store.disallowedBackgroundItems.map(\.name)))
+            .compactMap { $0 as? String }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if !disallowedNames.isEmpty {
+            lines.append("")
+            lines.append(String(localized: "These items are currently turned off and will reset to their default state:"))
+            lines.append(disallowedNames.joined(separator: ", "))
+        }
+        return lines.joined(separator: "\n")
     }
 
     private func deletionMessage(for job: Job) -> String {

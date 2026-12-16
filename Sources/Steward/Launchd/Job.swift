@@ -86,11 +86,17 @@ struct Job: Identifiable, Hashable, Sendable {
     let associatedBundleIDs: [String]
     /// True when none of the associated apps is installed.
     let associatedAppsMissing: Bool
+    /// The target path if the property list itself is a broken symbolic link.
+    let brokenSymlinkTarget: String?
 
     /// Why the job looks left behind by an app that was removed, or nil. Only for jobs outside
     /// Apple's folders.
     var leftoverReason: String? {
-        guard isValid, !source.isApple else { return nil }
+        guard !source.isApple else { return nil }
+        if let target = brokenSymlinkTarget {
+            return String(localized: "Broken symbolic link: \(target)")
+        }
+        guard isValid else { return nil }
         if associatedAppsMissing {
             return String(localized: "Its app isn't installed (\(associatedBundleIDs.joined(separator: ", "))).")
         }
@@ -105,8 +111,9 @@ struct Job: Identifiable, Hashable, Sendable {
     /// The second line of the job's row: why it's broken or left behind, else its description,
     /// else its command.
     var subtitle: String {
+        if let reason = leftoverReason { return reason }
         if !isValid { return String(localized: "Not a valid property list") }
-        return leftoverReason ?? jobDescription ?? commandSummary
+        return jobDescription ?? commandSummary
     }
 
     var serviceTarget: String { "\(source.domain)/\(label)" }
@@ -157,8 +164,15 @@ extension Job {
             programExists = true
             associatedBundleIDs = []
             associatedAppsMissing = false
+            if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path),
+               !FileManager.default.fileExists(atPath: url.path) {
+                brokenSymlinkTarget = destination
+            } else {
+                brokenSymlinkTarget = nil
+            }
             return
         }
+        brokenSymlinkTarget = nil
         label = plist["Label"] as? String ?? fileLabel
         jobDescription = JobDescription.normalized(plist[JobDescription.key] as? String)
         isValid = true
