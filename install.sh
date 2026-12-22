@@ -17,18 +17,18 @@ if [[ "$(uname -m)" != "arm64" ]]; then
 fi
 
 major=$(sw_vers -productVersion | cut -d. -f1)
-if (( major < 26 )); then
-  echo "Steward needs macOS 26 or later (this Mac runs $(sw_vers -productVersion))." >&2
+if (( major < 27 )); then
+  echo "Steward needs macOS 27 or later (this Mac runs $(sw_vers -productVersion))." >&2
   exit 1
 fi
 
 if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find swift >/dev/null 2>&1; then
-  echo "Swift was not found. Install the Xcode Command Line Tools first:" >&2
-  echo "  xcode-select --install" >&2
+  echo "Swift was not found. Install Xcode from the App Store first, then select it:" >&2
+  echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer" >&2
   exit 1
 fi
 
-# Package.swift uses swift-tools-version 6.2.
+# Package.swift uses swift-tools-version 6.4.
 # Show swift's own error if it can't run (for example, the Xcode license isn't accepted).
 if ! swift_out=$(xcrun swift --version 2>&1); then
   echo "$swift_out" >&2
@@ -36,8 +36,8 @@ if ! swift_out=$(xcrun swift --version 2>&1); then
 fi
 swift_version=$(sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1 \2/p' <<<"$swift_out" | head -1)
 read -r swift_major swift_minor <<<"${swift_version:-0 0}"
-if (( swift_major < 6 || (swift_major == 6 && swift_minor < 2) )); then
-  echo "Steward needs Swift 6.2 or later (found ${swift_major}.${swift_minor}). Update the Xcode Command Line Tools in Software Update." >&2
+if (( swift_major < 6 || (swift_major == 6 && swift_minor < 4) )); then
+  echo "Steward needs Swift 6.4 or later (found ${swift_major}.${swift_minor}). Install or update Xcode from the App Store." >&2
   exit 1
 fi
 
