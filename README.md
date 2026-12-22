@@ -33,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/yukiyuriweb/steward/main/install.sh
 This downloads the source, builds it on your Mac, installs it to `~/Applications/Steward.app` and launches it.
 Run the same line again to update.
 
-Requires macOS 26 or later on Apple Silicon and the Xcode Command Line Tools with Swift 6.2 or later (`xcode-select --install`).
+Requires macOS 27 or later on Apple Silicon and Xcode 27 or later (Swift 6.4).
 
 ## Build manually
 
